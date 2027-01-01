@@ -1,0 +1,25 @@
+{
+  "qr_decoded": false,
+  "players": 200,
+  "questions": 10,
+  "verified_rows": 2000,
+  "missing": 0,
+  "open_ms": {
+    "p50": 34.15,
+    "p95": 51.32,
+    "p99": 54.19,
+    "max": 55.41
+  },
+  "ack_ms": {
+    "p50": 42.88,
+    "p95": 66.22,
+    "p99": 70.46,
+    "max": 74.38
+  },
+  "reveal_delivery_ms": {
+    "p50": 9.99,
+    "p95": 21.96,
+    "p99": 22.99,
+    "max": 24.15
+  }
+}

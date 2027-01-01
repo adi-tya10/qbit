@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: buzzerly
+    runtime: python
+    plan: free
+    buildCommand: pip install --no-cache-dir -r app/requirements.txt
+    startCommand: python app/start.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATA_DIR
+        value: /tmp/buzzerly-data
+      - key: HTTPS
+        value: "1"
+      - key: BUZZ_DEMO
+        value: "1"
+      - key: BUZZ_OPEN
+        value: "0"
+      - key: BUZZ_LAUNCH
+        value: "0"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: PYTHONOPTIMIZE
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"
