@@ -7,8 +7,9 @@ from django.db import connection
 
 class Command(BaseCommand):
     def handle(self, **options):
-        with connection.cursor() as c:
-            c.execute("PRAGMA journal_mode=WAL")
+        if connection.vendor == "sqlite":
+            with connection.cursor() as c:
+                c.execute("PRAGMA journal_mode=WAL")
         name = os.getenv("ADMIN_USER", "admin")
         if not User.objects.filter(username=name).exists():
             password = os.environ["ADMIN_PASSWORD"]

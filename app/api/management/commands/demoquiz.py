@@ -11,6 +11,9 @@ class Command(BaseCommand):
 
     def handle(self, **options):
         host = User.objects.get(username=os.getenv("ADMIN_USER", "admin"))
+        if Quiz.objects.filter(owner=host).exists():
+            self.stdout.write("Host already has quizzes; skipping demo seed")
+            return
         items = [
             (
                 "Which header declares printf?",
