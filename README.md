@@ -1,4 +1,4 @@
-# Buzzerly · Live quiz
+# Qbit
 
 **Ek game mein maximum 200 players aur 1 host.** Lobby mein live count dikhega. 200 seats bharne par naye player ko Room full message milega. Purane player apna saved connection resume kar sakte hain. Lobby se kisi ko remove karne par ek seat free ho jayegi.
 
@@ -33,7 +33,7 @@ Python 3.12 x64 ke liye Windows packages aur built website ZIP mein included hai
 | Python missing | Python 3.12 x64 aur pip install karein. Phir Start.bat reopen karein. |
 | Browser nahi khula | Terminal ka Host Studio URL open karein. Local mode mein [Host Studio](http://127.0.0.1:8080/studio) use karein. |
 | Phone connect nahi ho raha | Mode 2 use karein. Phone par localhost wala link kaam nahi karega. School Wi-Fi devices ko isolate kar sakta hai. Private hotspot try karein. |
-| Port 8080 busy | Pehle se chal rahi Buzzerly window band karein. |
+| Port 8080 busy | Pehle se chal rahi Qbit window band karein. |
 | Setup incomplete | App close karke sirf `app/.venv` remove karein aur launcher dobara chalayein. `data` folder preserve karein. |
 | Password kho gaya | First password ko `data/initial-password` mein Notepad se dekhein. Password change kiya tha to docs mein reset steps dekhein. |
 
