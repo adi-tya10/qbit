@@ -76,7 +76,7 @@ def api(methods, private=True):
     return decorate
 
 
-@api("GET", False)
+@api("GET HEAD", False)
 def health(req):
     with connection.cursor() as c:
         c.execute("select 1")
