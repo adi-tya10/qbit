@@ -48,6 +48,7 @@ if DATABASE_URL:
     _db = urlparse(DATABASE_URL)
     _query = parse_qs(_db.query)
     _sslmode = _query.get("sslmode", ["require"])[0]
+    _is_pooled = "-pooler." in (_db.hostname or "")
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -56,8 +57,9 @@ if DATABASE_URL:
             "PASSWORD": unquote(_db.password or ""),
             "HOST": _db.hostname or "",
             "PORT": str(_db.port or 5432),
-            "CONN_MAX_AGE": 60,
+            "CONN_MAX_AGE": 0 if _is_pooled else 60,
             "CONN_HEALTH_CHECKS": True,
+            "DISABLE_SERVER_SIDE_CURSORS": _is_pooled,
             "OPTIONS": {"sslmode": _sslmode},
         }
     }

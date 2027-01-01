@@ -7,3 +7,4 @@ web/node_modules/
 .venv/
 *.sqlite3*
 .ruff_cache/
+.neon
