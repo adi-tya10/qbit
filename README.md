@@ -1,46 +1,157 @@
 # Qbit
 
-**Ek game mein maximum 200 players aur 1 host.** Lobby mein live count dikhega. 200 seats bharne par naye player ko Room full message milega. Purane player apna saved connection resume kar sakte hain. Lobby se kisi ko remove karne par ek seat free ho jayegi.
+**Real-time live quizzes engineered for the room — not the account funnel.**
 
-## Windows par kaise chalayein
+Qbit is a lightweight, production-ready live quiz platform built with **Django, Channels, Uvicorn, SQLite (WAL), and React**. A host creates a quiz, opens a lobby, and displays a QR code. Participants scan, enter a name, and answer on a full-screen 4-quadrant buzzer pad synchronized over WebSockets — with server-enforced locking, instant scoring, and a smooth Top 5 leaderboard after every round.
 
-1. ZIP par right-click karke **Extract All** karein. Folder ko kisi short, writable location par rakhein, jaise `C:\Buzzerly`.
-2. Laptop par **Python 3.12 (64-bit)** hona chahiye. Agar installed nahi hai, [Python for Windows](https://www.python.org/downloads/windows/) se Python 3.12 ka x64 installer use karein. Setup mein **Add Python to PATH** select karein.
-3. **Start.bat** double-click karein. **1** se sirf laptop par practice hogi. **2** se same private Wi-Fi ya hotspot par phones join kar sakte hain.
-4. First run par browser mein Host Studio aur Notepad mein password khulega. Username **admin** hai. Password project ke `data/initial-password` mein bhi milta hai. Projector share karne se pehle Notepad band karein.
-5. **Code Storm · C Fundamentals** ke 10 questions ready hain. **Start Hosting** dabayein. Apna quiz banane ke liye **New quiz** choose karein.
+---
 
-Python 3.12 x64 ke liye Windows packages aur built website ZIP mein included hain. App chalane ke liye Docker, Redis, Node.js ya database setup ki zaroorat nahi hai. Baaki supported Python versions par first run ke liye internet lag sakta hai.
+## Why Qbit Is Built Different
 
-### Students kaise join karein
+Most quiz platforms compete on feature checklists — animated mascots, cluttered dashboards, mandatory sign-ups, subscription walls, and heavy cloud infrastructure. Qbit takes the opposite approach. Its advantages are **architectural and experiential**, not cosmetic:
 
-- Phone aur laptop ko ek hi trusted network par connect karein. Start menu mein **2** choose karein. Agar multiple addresses dikhein, Windows `ipconfig` mein Wi-Fi ka IPv4 address match karein.
-- Windows Firewall prompt aaye to sirf **Private networks** allow karein. Phone ke camera se QR scan karein. Manual join ke liye terminal mein diya **Player link** open karke PIN enter karein.
-- Name aur avatar choose karein. Question projector par dikhega. Phone par matching shape tap karein. Ek tap ke baad answer lock ho jaata hai.
-- **Start** se new entries close ho jaati hain. Existing player apne original browser aur play URL mein refresh kar sakta hai.
+| Dimension | Typical Live Quiz Apps | Qbit |
+|---|---|---|
+| **Friction** | Accounts, emails, avatars, onboarding modals, cookies, upsells before round one | Open Studio, create, share QR, enter a name, play |
+| **Operational footprint** | Requires Redis, Postgres, background workers, multi-service orchestration | **One single ASGI process** (`workers=1`) with SQLite in WAL mode — runs comfortably inside **512 MB RAM** |
+| **Answer integrity** | Client-side timers or optimistic unlocks that let players double-tap or game latency | **Server-authoritative clocks and SQLite `IMMEDIATE` transactions** — every first tap (right or wrong) is permanently locked until the round timer ends |
+| **Room focus (Host & Player)** | Busy chrome, ads, floating animations, competing alerts, text-heavy phone screens | Distraction-free projector stage (question + options always fit in one viewport with zero scroll) and a pure full-screen color+symbol buzzer pad on phones |
+| **Fairness & clarity** | Early round-ending jumps or ambiguous feedback mid-round | Round stays open for the full timer; phones show a calm locked state, then minimal green/red + sound feedback and score when time expires |
+| **Failure isolation** | One broken room state can stall a shared worker loop | Per-game expiration and broadcast isolation — one failing room never blocks active lobbies or WebSockets |
+| **Deployability** | Vendor-locked or requires complex Docker/Compose setup | Ships with pre-built frontend assets, runs **offline on Windows** (Python 3.12 wheels bundled), or deploys to **Render Free Tier** in minutes |
 
-### Host controls
+---
 
-- Quiz autosave ke liye title, question, 2–4 options aur kam se kam ek correct answer dein. **Saved ✓** dikhne tak wait karein. Ek se zyada options correct hain to unmein se koi bhi ek select karne par marks milenge.
-- Lobby mein speaker se music on karein. Player par click karke remove kar sakte hain. **Lock lobby** se new entries rok sakte hain.
-- Har round ke baad **Leaderboard**, phir **Next question** select karein. Final round ke baad **Show podium → View report → Export CSV**.
-- App chalne tak terminal open rakhein. Close karne ke liye **Ctrl+C** press karein. Dobara chalane ke liye wahi **Start.bat** use karein.
+## Core Flow
 
-### Agar problem aaye
+1. **Create** — Open `/studio`, add questions (2–4 options, optional image, custom marks & timer, optional speed bonus). Autosave is built in.
+2. **Host** — Start a live session to generate a unique 6-digit PIN and scannable QR code.
+3. **Join** — Participants scan the QR code, enter a name (no login, no avatar picker), and appear live in the lobby. Up to **200 concurrent players** per room.
+4. **Play** — Host starts the round. The question and options remain pinned cleanly on the projector while phones show a full-screen 2×2 colored symbol pad (`Triangle`, `Diamond`, `Circle`, `Square`).
+5. **Score & Rank** — Every answer locks immediately (whether correct or incorrect) with no early reveal. When the timer ends, phones show minimal **Correct / Incorrect** feedback with sound and updated score, while the host transitions smoothly to an animated **Top 5 leaderboard** for 5 seconds before advancing automatically.
+6. **Report** — At final standings, view full question-level accuracy, player breakdowns, and export a formula-safe **CSV** report (`Qbit-<id>.csv`).
 
-| Problem | Kya karein |
+---
+
+## Architecture
+
+```text
+Browser (Host Studio / Projector / Mobile Pad)
+   │  HTTP (REST + pre-built static assets via WhiteNoise)
+   │  WebSocket (/ws/<game-id>)
+   ▼
+Uvicorn (1 worker, asyncio event loop)
+   ├── Django HTTP Views (CSRF, validation, reports, media)
+   ├── Channels AsyncWebsocketConsumer (live room registry & broadcast)
+   ├── Dedicated single-thread room DB executor (no lock thrashing)
+   └── SQLite (WAL mode, IMMEDIATE transactions, strict CHECK constraints)
+```
+
+- **Backend:** Django 5.2, Channels 4.3, Uvicorn, WhiteNoise, Pillow
+- **Frontend:** React 19, TypeScript, Vite, Framer Motion, Lucide Icons, `qrcode.react`
+- **Database:** SQLite with `WAL` journaling and `IMMEDIATE` transactions (no Redis, no external DB daemon required)
+- **Memory profile:** Designed to stay well inside **512 MB RAM** on free cloud instances (tested up to 200 concurrent players)
+
+---
+
+## Deploy on Render (Free 512 MB Tier)
+
+This repository includes a ready-to-use [`render.yaml`](render.yaml) and [`Procfile`](Procfile).
+
+### Option A — Blueprint Deploy (Recommended)
+1. Sign in to [Render](https://render.com) and click **New + → Blueprint**.
+2. Connect this repository (`adi-tya10/qbit`).
+3. Review the configuration loaded from `render.yaml` and click **Apply**.
+
+### Option B — Manual Web Service
+| Setting | Value |
 |---|---|
-| Python missing | Python 3.12 x64 aur pip install karein. Phir Start.bat reopen karein. |
-| Browser nahi khula | Terminal ka Host Studio URL open karein. Local mode mein [Host Studio](http://127.0.0.1:8080/studio) use karein. |
-| Phone connect nahi ho raha | Mode 2 use karein. Phone par localhost wala link kaam nahi karega. School Wi-Fi devices ko isolate kar sakta hai. Private hotspot try karein. |
-| Port 8080 busy | Pehle se chal rahi Qbit window band karein. |
-| Setup incomplete | App close karke sirf `app/.venv` remove karein aur launcher dobara chalayein. `data` folder preserve karein. |
-| Password kho gaya | First password ko `data/initial-password` mein Notepad se dekhein. Password change kiya tha to docs mein reset steps dekhein. |
+| **Runtime** | `Python 3` |
+| **Build Command** | `pip install --no-cache-dir -r app/requirements.txt` |
+| **Start Command** | `python app/start.py` |
+| **Instance Type** | `Free` (0.1 CPU, 512 MB RAM) |
+| **Health Check Path** | `/api/health` |
 
-### Backup
+**Environment Variables:**
+```env
+PYTHON_VERSION=3.12.8
+DATA_DIR=/tmp/buzzerly-data
+HTTPS=1
+BUZZ_DEMO=1
+BUZZ_OPEN=0
+BUZZ_LAUNCH=0
+WEB_CONCURRENCY=1
+PYTHONOPTIMIZE=1
+PYTHONUNBUFFERED=1
+```
 
-App stop karne ke baad poora **data** folder private jagah copy karein. Isi mein SQLite database, images, results aur keys hain. Kisi aur ke saath apni working copy share karte waqt data folder include na karein. Original ZIP share kar sakte hain.
+`ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` automatically trust Render's `RENDER_EXTERNAL_HOSTNAME`.
 
-Ye single-laptop edition hai. Local Wi-Fi mode HTTP use karta hai. Trusted private network par chalayein. Internet par port forward na karein. Event se pehle actual phones aur projector ke saath rehearsal karein.
+> **Free-tier operational notes:**
+> - Free Render services sleep after inactivity; open your URL ~2 minutes before a live event to warm it up.
+> - `/tmp/buzzerly-data` is ephemeral across restarts/redeploys; export your **CSV report** after each session.
+> - Keep `/studio` private when running without an authentication layer; share only the **QR code** or `/?pin=XXXXXX` link with participants.
 
-[Developer setup and tests](docs/development.md) · [Architecture](docs/architecture.md) · [QA results](docs/QA.md)
+---
+
+## Run Locally
+
+### Requirements
+- **Python 3.12+** (Windows x64 Python 3.12 includes bundled offline wheels inside `app/windows/`)
+- Node.js is **only** needed if modifying frontend source files (`app/web/src/`) — the production build is already committed in `app/web/dist/`
+
+### Start Commands
+
+**Windows:**
+```powershell
+.\Start.bat
+```
+Or run directly without the interactive menu:
+```powershell
+# Local laptop only (http://127.0.0.1:8000)
+python Start.py local
+
+# Trusted Wi-Fi / hotspot mode (QR code for phones)
+python Start.py wifi
+
+# Custom port if 8000 is occupied
+python Start.py wifi --port 8090
+```
+
+**macOS / Linux:**
+```sh
+python3.12 Start.py local
+python3.12 Start.py wifi
+```
+
+---
+
+## Frontend Development
+
+```sh
+cd app/web
+npm ci
+npm run build
+```
+
+Restart the Python server after rebuilding so WhiteNoise indexes the updated hashed assets.
+
+---
+
+## Testing
+
+Run the Django test suite (19 tests covering schema constraints, lobby capacity/locking, scoring, tie-breaking, validation, and CSV export):
+
+```powershell
+$env:DATA_DIR = (Resolve-Path .\data).Path
+$env:SECRET_KEY = "test-only-key"
+.\app\.venv\Scripts\python.exe .\app\manage.py test api
+```
+
+---
+
+## Further Documentation
+
+- [Architecture Notes](docs/architecture.md)
+- [Development Guide](docs/development.md)
+- [QA Results](docs/QA.md)
