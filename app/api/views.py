@@ -218,22 +218,83 @@ def photo(req, id):
     )
 
 
+def _base_url(req):
+    scheme = "https" if settings.SESSION_COOKIE_SECURE else req.scheme
+    return f"{scheme}://{req.get_host()}"
+
+
+def robots_txt(req):
+    base = _base_url(req)
+    body = "\n".join(
+        [
+            "User-agent: *",
+            "Allow: /",
+            "Disallow: /api/",
+            "Disallow: /ws/",
+            "Disallow: /studio",
+            "Disallow: /host/",
+            "Disallow: /play/",
+            "Disallow: /reports",
+            "",
+            f"Sitemap: {base}/sitemap.xml",
+            "",
+        ]
+    )
+    resp = HttpResponse(body, content_type="text/plain; charset=utf-8")
+    resp["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+def sitemap_xml(req):
+    from datetime import date
+
+    base = _base_url(req)
+    today = date.today().isoformat()
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        "  <url>\n"
+        f"    <loc>{base}/</loc>\n"
+        f"    <lastmod>{today}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>1.0</priority>\n"
+        "  </url>\n"
+        "</urlset>\n"
+    )
+    resp = HttpResponse(body, content_type="application/xml; charset=utf-8")
+    resp["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
 _INDEX_HTML = None
 _INDEX_MTIME = None
 
 
 def index(req):
+    import html as html_lib
+    import os
+
     global _INDEX_HTML, _INDEX_MTIME
     path = settings.BASE / "web/dist/index.html"
     mtime = path.stat().st_mtime_ns
     if _INDEX_HTML is None or _INDEX_MTIME != mtime:
         _INDEX_HTML = path.read_bytes()
         _INDEX_MTIME = mtime
+    body = _INDEX_HTML
+    verify = os.getenv("GOOGLE_SITE_VERIFICATION", "").strip()
+    if verify:
+        tag = (
+            f'<meta name="google-site-verification" '
+            f'content="{html_lib.escape(verify, quote=True)}" />'
+        ).encode()
+        body = body.replace(b"</head>", tag + b"\n  </head>", 1)
     # Ensure csrftoken cookie is set on page load so phones don't need an extra round-trip.
     get_token(req)
-    response = HttpResponse(_INDEX_HTML, content_type="text/html")
+    response = HttpResponse(body, content_type="text/html; charset=utf-8")
     response["Cache-Control"] = "no-cache"
     response["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     )
+    if req.path.startswith(("/studio", "/host/", "/play/", "/reports")):
+        response["X-Robots-Tag"] = "noindex, nofollow"
     return response

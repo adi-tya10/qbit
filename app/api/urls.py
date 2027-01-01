@@ -5,6 +5,8 @@ from . import views as v
 from .reports import report
 
 urlpatterns = [
+    path("robots.txt", v.robots_txt),
+    path("sitemap.xml", v.sitemap_xml),
     path("api/reports/<uuid:gid>", report),
     path("api/reports/<uuid:gid>/csv", report, {"export": True}),
     path("api/games", lobby.games),
